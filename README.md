@@ -3,6 +3,8 @@
 > This fork is **not affiliated with, endorsed by, or sponsored by SheetJS LLC**. "SheetJS" is a
 > trademark of SheetJS LLC. The original LICENSE is kept unchanged. The text below is the original
 > SheetJS README.
+>
+> **Versions:** `1.0.0` = SheetJS CE 0.20.3 with no code changes (only the package name and metadata).
 
 # [SheetJS](https://sheetjs.com)
 

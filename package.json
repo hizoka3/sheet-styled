@@ -1,8 +1,8 @@
 {
-	"name": "xlsx",
-	"version": "0.20.3",
-	"author": "sheetjs",
-	"description": "SheetJS Spreadsheet data parser and writer",
+	"name": "sheet-styled",
+	"version": "1.0.0",
+	"author": "sheetjs (original); hizoka3 (fork)",
+	"description": "Fork of SheetJS CE 0.20.3: spreadsheet parser and writer (styles support in progress)",
 	"keywords": [
 		"excel",
 		"xls",
@@ -139,7 +139,7 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://git.sheetjs.com/SheetJS/sheetjs"
+		"url": "git+https://github.com/hizoka3/sheet-styled.git"
 	},
 	"scripts": {
 		"pretest": "npm run lint",
@@ -166,7 +166,7 @@
 			"holes"
 		]
 	},
-	"homepage": "https://sheetjs.com/",
+	"homepage": "https://github.com/hizoka3/sheet-styled",
 	"files": [
 		"CHANGELOG.md", "LICENSE", "README.md", "bower.json", "package.json", "xlsx.js", "xlsx.mjs", "xlsxworker.js",
 		"bin/xlsx.njs",
@@ -174,7 +174,7 @@
 		"types/index.d.ts", "types/tsconfig.json"
 	],
 	"bugs": {
-		"url": "https://git.sheetjs.com/SheetJS/sheetjs/issues"
+		"url": "https://github.com/hizoka3/sheet-styled/issues"
 	},
 	"license": "Apache-2.0",
 	"engines": {
