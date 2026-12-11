@@ -256,12 +256,14 @@ function write_ws_xml_sheetviews(ws, opts, idx, wb)/*:string*/ {
 	var sview = ({workbookViewId:"0"}/*:any*/);
 	// $FlowIgnore
 	if((((wb||{}).Workbook||{}).Views||[])[0]) sview.rightToLeft = wb.Workbook.Views[0].RTL ? "1" : "0";
-	return writextag("sheetViews", writextag("sheetView", null, sview), {});
+	// sheet-styled: ws["!freeze"] -> <pane> + <selection> children (bits/47a_stywrite.js)
+	return writextag("sheetViews", writextag("sheetView", sheet_styled_pane(ws) || null, sview), {});
 }
 
 function write_ws_xml_cell(cell/*:Cell*/, ref, ws, opts, idx, wb, date1904)/*:string*/ {
 	if(cell.c) ws['!comments'].push([ref, cell.c]);
-	if((cell.v === undefined || cell.t === "z" && !(opts||{}).sheetStubs) && typeof cell.f !== "string" && typeof cell.z == "undefined") return "";
+	// sheet-styled: empty cells that carry a style (cell.s) are still written
+	if((cell.v === undefined || cell.t === "z" && !(opts||{}).sheetStubs) && typeof cell.f !== "string" && typeof cell.z == "undefined" && !sheet_styled_has(cell)) return "";
 	var vv = "";
 	var oldt = cell.t, oldv = cell.v;
 	if(cell.t !== "z") switch(cell.t) {
@@ -287,7 +289,8 @@ function write_ws_xml_cell(cell/*:Cell*/, ref, ws, opts, idx, wb, date1904)/*:st
 	}
 	var v = (cell.t == "z" || cell.v == null)? "" : writetag('v', escapexml(vv)), o = ({r:ref}/*:any*/);
 	/* TODO: cell style */
-	var os = get_cell_style(opts.cellXfs, cell, opts);
+	// sheet-styled: cells with a style object resolve their xf in bits/47a_stywrite.js
+	var os = sheet_styled_has(cell) ? sheet_styled_xf(opts.cellXfs, cell, opts) : get_cell_style(opts.cellXfs, cell, opts);
 	if(os !== 0) o.s = os;
 	switch(cell.t) {
 		case 'n': break;

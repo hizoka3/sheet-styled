@@ -624,7 +624,7 @@ export interface AutoFilterInfo {
     ref: string;
 }
 
-export type WSKeys = SheetKeys | ColInfo[] | RowInfo[] | Range[] | ProtectInfo | AutoFilterInfo;
+export type WSKeys = SheetKeys | ColInfo[] | RowInfo[] | Range[] | ProtectInfo | AutoFilterInfo | FreezeInfo;
 
 /** Worksheet Object */
 export interface WorkSheet extends Sheet {
@@ -642,6 +642,9 @@ export interface WorkSheet extends Sheet {
 
     /** Merge Ranges */
     '!merges'?: Range[];
+
+    /** sheet-styled: frozen rows/columns (XLSX/XLSM write only) */
+    '!freeze'?: FreezeInfo;
 
     /** Worksheet Protection info */
     '!protect'?: ProtectInfo;
@@ -743,8 +746,73 @@ export interface CellObject {
     /** Cell hyperlink object (.Target holds link, .tooltip is tooltip) */
     l?: Hyperlink;
 
-    /** The style/theme of the cell (if applicable) */
-    s?: any;
+    /**
+     * When writing XLSX/XLSM: cell style (sheet-styled, see CellStyle).
+     * When reading with cellStyles: the raw fill record of the cell.
+     */
+    s?: CellStyle | any;
+}
+
+/** sheet-styled: colour as RGB hex ("RRGGBB" or "AARRGGBB", optional leading "#") */
+export interface CellStyleColor {
+    rgb: string;
+}
+
+export type CellBorderStyle = 'thin' | 'medium' | 'thick' | 'dashed' | 'dotted' | 'double' | 'hair' |
+    'mediumDashed' | 'dashDot' | 'mediumDashDot' | 'dashDotDot' | 'mediumDashDotDot' | 'slantDashDot';
+
+export interface CellBorderSide {
+    style: CellBorderStyle;
+    /** defaults to automatic (black) */
+    color?: CellStyleColor;
+}
+
+/** sheet-styled: cell style, written for bookType xlsx and xlsm only (ignored by other formats) */
+export interface CellStyle {
+    font?: {
+        bold?: boolean;
+        italic?: boolean;
+        /** true for single underline */
+        underline?: boolean | 'double' | 'singleAccounting' | 'doubleAccounting';
+        strike?: boolean;
+        /** size in points (default 12) */
+        sz?: number;
+        /** font name (default Calibri) */
+        name?: string;
+        color?: CellStyleColor;
+    };
+    fill?: {
+        /** defaults to "solid" when fgColor is set */
+        patternType?: string;
+        /** the cell background colour for solid fills */
+        fgColor?: CellStyleColor;
+        /** second colour of non-solid patterns */
+        bgColor?: CellStyleColor;
+    };
+    border?: {
+        top?: CellBorderSide;
+        bottom?: CellBorderSide;
+        left?: CellBorderSide;
+        right?: CellBorderSide;
+    };
+    alignment?: {
+        horizontal?: 'general' | 'left' | 'center' | 'right' | 'fill' | 'justify' | 'centerContinuous' | 'distributed';
+        vertical?: 'top' | 'center' | 'bottom' | 'justify' | 'distributed';
+        wrapText?: boolean;
+        indent?: number;
+        /** 0-180 degrees, or 255 for vertical text */
+        textRotation?: number;
+    };
+    /** number format string (or built-in format id); cell.z takes precedence */
+    numFmt?: string | number;
+}
+
+/** sheet-styled: frozen panes, written for bookType xlsx and xlsm only */
+export interface FreezeInfo {
+    /** number of frozen columns on the left */
+    xSplit?: number;
+    /** number of frozen rows at the top */
+    ySplit?: number;
 }
 
 /** Simple Cell Address */

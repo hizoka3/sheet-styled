@@ -3178,3 +3178,6 @@ mft.forEach(function(x) {
 		case "yes-formula": formulae = true; break;
 	}});
 }); });
+
+// sheet-styled: cell styles / frozen panes tests live in their own file
+require("./test_styles.js");

@@ -4,6 +4,22 @@ This log is intended to keep track of backwards-incompatible changes, including
 but not limited to API changes and file location changes.  Minor behavioral
 changes may not be included if they are not expected to break existing code.
 
+## sheet-styled v1.1.0
+
+Fork-only changes on top of SheetJS CE 0.20.3 (see README, "Cell styles"):
+
+* XLSX/XLSM writer: cell styles from `cell.s` (`font`, `fill`, `border`,
+  `alignment`, `numFmt`), deduplicated in `styles.xml`
+* XLSX/XLSM writer: frozen rows/columns from `ws["!freeze"] = { xSplit, ySplit }`
+* XLSX/XLSM writer: empty cells that carry a style are written
+* Workbooks without `cell.s` / `!freeze` produce byte-identical output to 1.0.0
+* `package.json`: the CLI is exposed as `sheet-styled` (the `bin` entry of 1.0.0
+  was dropped by npm at publish time)
+
+## sheet-styled v1.0.0
+
+* SheetJS CE 0.20.3 with no code changes (package name and metadata only)
+
 ## v0.20.3
 
 * Correct parsing of NUMBERS and ODS merge cells (h/t @s-ashwin)

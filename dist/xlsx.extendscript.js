@@ -160,7 +160,7 @@ var DO_NOT_EXPORT_CODEPAGE = true;
 /*global global, exports, module, require:false, process:false, Buffer:false, ArrayBuffer:false, DataView:false, Deno:false, Set:false, Float32Array:false */
 var XLSX = {};
 function make_xlsx_lib(XLSX){
-XLSX.version = '0.20.3';
+XLSX.version = '1.1.0';
 var current_codepage = 1200, current_ansi = 1252;
 /*global cptable:true, window */
 var $cptable;
@@ -11592,7 +11592,8 @@ function write_cellXfs(cellXfs) {
 	var o = [];
 	o[o.length] = (writextag('cellXfs',null));
 	cellXfs.forEach(function(c) {
-		o[o.length] = (writextag('xf', null, c));
+		// sheet-styled: styled xfs carry an <alignment> child (bits/47a_stywrite.js)
+		o[o.length] = c.ss ? sheet_styled_write_xf(c) : (writextag('xf', null, c));
 	});
 	o[o.length] = ("</cellXfs>");
 	if(o.length === 2) return "";
@@ -11646,6 +11647,8 @@ function write_sty_xml(wb, opts) {
 	o[o.length] = ('<fonts count="1"><font><sz val="12"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font></fonts>');
 	o[o.length] = ('<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>');
 	o[o.length] = ('<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>');
+	// sheet-styled: append deduplicated fonts/fills/borders collected from cell.s
+	sheet_styled_patch_sty(o, opts);
 	o[o.length] = ('<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>');
 	if((w = write_cellXfs(opts.cellXfs))) o[o.length] = (w);
 	o[o.length] = ('<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>');
@@ -11654,6 +11657,190 @@ function write_sty_xml(wb, opts) {
 
 	if(o.length>2){ o[o.length] = ('</styleSheet>'); o[1]=o[1].replace("/>",">"); }
 	return o.join("");
+}
+/* sheet-styled: cell style writer (XLSX/XLSM only).
+ *
+ * Everything that turns `cell.s` and `ws["!freeze"]` into XML lives in this file so that
+ * merging a new upstream SheetJS release stays small. Upstream files only call into it
+ * at points marked with `// sheet-styled:` (47_styxml, 66_wscommon, 67_wsxml).
+ *
+ * State lives on the per-write `opts.cellXfs` array (`cellXfs.ss`), which upstream
+ * recreates on every write, so nothing leaks between workbooks.
+ *
+ * Reserved indices (ECMA-376 / Excel expectations): fonts[0] default font, fills[0] none,
+ * fills[1] gray125, borders[0] empty, cellXfs[0] default xf. Extra records start after. */
+
+var SS_BORDER_STYLES = { thin:1, medium:1, thick:1, dashed:1, dotted:1, "double":1, hair:1, mediumDashed:1, dashDot:1, mediumDashDot:1, dashDotDot:1, mediumDashDotDot:1, slantDashDot:1 };
+var SS_PATTERNS = { solid:1, mediumGray:1, darkGray:1, lightGray:1, darkHorizontal:1, darkVertical:1, darkDown:1, darkUp:1, darkGrid:1, darkTrellis:1, lightHorizontal:1, lightVertical:1, lightDown:1, lightUp:1, lightGrid:1, lightTrellis:1, gray125:1, gray0625:1 };
+var SS_HALIGN = { general:1, left:1, center:1, right:1, fill:1, justify:1, centerContinuous:1, distributed:1 };
+var SS_VALIGN = { top:1, center:1, bottom:1, justify:1, distributed:1 };
+var SS_UNDERLINE = { "double":1, singleAccounting:1, doubleAccounting:1 };
+/* CT_Border child order */
+var SS_BORDER_SIDES = ["left", "right", "top", "bottom"];
+
+/* does this cell carry a style object in the sheet-styled shape?
+   (cells read with cellStyles:true carry the raw fill record in .s; that shape is ignored) */
+function sheet_styled_has(cell) {
+	var s = cell.s;
+	if(s == null || typeof s !== "object") return false;
+	return s.font != null || s.fill != null || s.border != null || s.alignment != null || s.numFmt != null;
+}
+
+/* "RRGGBB", "#RRGGBB", "AARRGGBB", "#AARRGGBB" -> "AARRGGBB"; anything else -> "" */
+function sheet_styled_argb(color) {
+	if(color == null) return "";
+	var rgb = typeof color === "string" ? color : color.rgb;
+	if(typeof rgb !== "string") return "";
+	rgb = rgb.replace(/^#/, "").toUpperCase();
+	if(/^[0-9A-F]{6}$/.test(rgb)) return "FF" + rgb;
+	if(/^[0-9A-F]{8}$/.test(rgb)) return rgb;
+	return "";
+}
+
+/* 18.8.22 font CT_Font -- children in the order Excel writes them:
+   b i strike u sz color name family scheme */
+function sheet_styled_font_xml(font) {
+	if(font == null || typeof font !== "object") return "";
+	var o = "", set = false;
+	if(font.bold) { o += "<b/>"; set = true; }
+	if(font.italic) { o += "<i/>"; set = true; }
+	if(font.strike) { o += "<strike/>"; set = true; }
+	if(font.underline) { o += SS_UNDERLINE[font.underline] ? '<u val="' + font.underline + '"/>' : "<u/>"; set = true; }
+	var sz = +font.sz;
+	if(sz > 0 && sz <= 409) set = true; else sz = 12;
+	o += '<sz val="' + sz + '"/>';
+	var argb = sheet_styled_argb(font.color);
+	if(argb) { o += '<color rgb="' + argb + '"/>'; set = true; }
+	else o += '<color theme="1"/>';
+	if(typeof font.name === "string" && font.name) {
+		/* no scheme: a scheme would make Excel replace the name with the theme font */
+		o += '<name val="' + escapexml(font.name.slice(0, 31)) + '"/>'; set = true;
+	} else o += '<name val="Calibri"/><family val="2"/><scheme val="minor"/>';
+	return set ? "<font>" + o + "</font>" : "";
+}
+
+/* 18.8.20 fill CT_Fill / 18.8.32 patternFill: fgColor then bgColor */
+function sheet_styled_fill_xml(fill) {
+	if(fill == null || typeof fill !== "object") return "";
+	var fg = sheet_styled_argb(fill.fgColor), bg = sheet_styled_argb(fill.bgColor);
+	var pt = fill.patternType;
+	if(pt == null) pt = fg ? "solid" : "";
+	if(!SS_PATTERNS[pt]) return "";
+	if(pt == "solid" && !fg) return "";
+	var o = '<fill><patternFill patternType="' + pt + '">';
+	if(fg) o += '<fgColor rgb="' + fg + '"/>';
+	if(bg) o += '<bgColor rgb="' + bg + '"/>';
+	else if(pt == "solid") o += '<bgColor indexed="64"/>';
+	return o + "</patternFill></fill>";
+}
+
+/* 18.8.4 border CT_Border: left right top bottom diagonal */
+function sheet_styled_border_xml(border) {
+	if(border == null || typeof border !== "object") return "";
+	var o = "", set = false;
+	for(var i = 0; i < SS_BORDER_SIDES.length; ++i) {
+		var side = SS_BORDER_SIDES[i], b = border[side];
+		if(b != null && typeof b === "object" && SS_BORDER_STYLES[b.style]) {
+			var argb = sheet_styled_argb(b.color);
+			o += "<" + side + ' style="' + b.style + '">' + (argb ? '<color rgb="' + argb + '"/>' : '<color auto="1"/>') + "</" + side + ">";
+			set = true;
+		} else o += "<" + side + "/>";
+	}
+	return set ? "<border>" + o + "<diagonal/></border>" : "";
+}
+
+/* 18.8.1 alignment CT_CellAlignment */
+function sheet_styled_alignment_xml(al) {
+	if(al == null || typeof al !== "object") return "";
+	var p = ({}), set = false;
+	if(SS_HALIGN[al.horizontal]) { p.horizontal = al.horizontal; set = true; }
+	if(SS_VALIGN[al.vertical]) { p.vertical = al.vertical; set = true; }
+	if(al.textRotation != null && (al.textRotation == 255 || (al.textRotation >= 0 && al.textRotation <= 180))) { p.textRotation = Math.floor(al.textRotation); set = true; }
+	if(al.wrapText) { p.wrapText = "1"; set = true; }
+	if(al.indent > 0 && al.indent <= 250) { p.indent = Math.floor(al.indent); set = true; }
+	return set ? writextag("alignment", null, p) : "";
+}
+
+/* deduplicate a serialized record; returns its index in the styleSheet collection */
+function sheet_styled_intern(list, map, xml, base) {
+	if(!xml) return 0;
+	var idx = map[xml];
+	if(idx == null) { idx = map[xml] = base + list.length; list.push(xml); }
+	return idx;
+}
+
+/* returns the cellXfs index for a styled cell (creating records on demand) */
+function sheet_styled_xf(cellXfs, cell, opts) {
+	var s = cell.s;
+	var ss = cellXfs.ss || (cellXfs.ss = { fonts: [], fontMap: {}, fills: [], fillMap: {}, borders: [], borderMap: {}, xfMap: {} });
+	/* number format: cell.z wins over s.numFmt */
+	var z = cell.z;
+	if(z == null) {
+		if(typeof s.numFmt === "string") z = s.numFmt;
+		else if(typeof s.numFmt === "number" && table_fmt[s.numFmt] != null) z = table_fmt[s.numFmt];
+	}
+	var fontId = sheet_styled_intern(ss.fonts, ss.fontMap, sheet_styled_font_xml(s.font), 1);
+	var fillId = sheet_styled_intern(ss.fills, ss.fillMap, sheet_styled_fill_xml(s.fill), 2);
+	var borderId = sheet_styled_intern(ss.borders, ss.borderMap, sheet_styled_border_xml(s.border), 1);
+	var alignment = sheet_styled_alignment_xml(s.alignment);
+	/* nothing usable in .s: behave exactly like an unstyled cell */
+	if(!fontId && !fillId && !borderId && !alignment) return get_cell_style(cellXfs, {z:z}, opts);
+	var numFmtId = get_cell_style(cellXfs, {z:z}, opts, true);
+	var key = numFmtId + "|" + fontId + "|" + fillId + "|" + borderId + "|" + alignment;
+	var idx = ss.xfMap[key];
+	if(idx != null) return idx;
+	var xf = ({ numFmtId:numFmtId, fontId:fontId, fillId:fillId, borderId:borderId, xfId:0 });
+	if(numFmtId) xf.applyNumberFormat = 1;
+	if(fontId) xf.applyFont = 1;
+	if(fillId) xf.applyFill = 1;
+	if(borderId) xf.applyBorder = 1;
+	if(alignment) xf.applyAlignment = 1;
+	/* marker: keeps get_cell_style from reusing this xf for unstyled cells; holds the child XML */
+	xf.ss = { alignment: alignment };
+	idx = ss.xfMap[key] = cellXfs.length;
+	cellXfs[idx] = xf;
+	return idx;
+}
+
+/* 18.8.45 xf CT_Xf with optional <alignment> child */
+function sheet_styled_write_xf(xf) {
+	var p = ({});
+	for(var k in xf) if(Object.prototype.hasOwnProperty.call(xf, k) && k != "ss") p[k] = xf[k];
+	return writextag("xf", xf.ss.alignment || null, p);
+}
+
+/* called by write_sty_xml right after upstream pushes the default <fonts>, <fills> and
+   <borders> (the last three entries of `o`): appends the collected records, fixes counts */
+function sheet_styled_patch_sty(o, opts) {
+	var ss = opts && opts.cellXfs && opts.cellXfs.ss;
+	if(!ss) return;
+	var parts = [["fonts", ss.fonts, 1], ["fills", ss.fills, 2], ["borders", ss.borders, 1]];
+	for(var i = 0; i < 3; ++i) {
+		var tag = parts[i][0], extra = parts[i][1], base = parts[i][2], j = o.length - 3 + i;
+		if(!extra.length) continue;
+		var open = "<" + tag + ' count="' + base + '">', close = "</" + tag + ">";
+		if(o[j].slice(0, open.length) != open || o[j].slice(-close.length) != close) throw new Error("sheet-styled: unexpected default <" + tag + "> in write_sty_xml");
+		o[j] = "<" + tag + ' count="' + (base + extra.length) + '">' + o[j].slice(open.length, -close.length) + extra.join("") + close;
+	}
+}
+
+/* 18.3.1.66 pane + 18.3.1.78 selection for ws["!freeze"] = { xSplit, ySplit } */
+function sheet_styled_pane(ws) {
+	var fr = ws && ws["!freeze"];
+	if(fr == null || typeof fr !== "object") return "";
+	var x = Math.floor(+fr.xSplit || 0), y = Math.floor(+fr.ySplit || 0);
+	if(!(x > 0 && x < 16384)) x = 0;
+	if(!(y > 0 && y < 1048576)) y = 0;
+	if(!x && !y) return "";
+	var tl = encode_cell({c:x, r:y});
+	var active = x && y ? "bottomRight" : y ? "bottomLeft" : "topRight";
+	var p = ({});
+	if(x) p.xSplit = x;
+	if(y) p.ySplit = y;
+	p.topLeftCell = tl; p.activePane = active; p.state = "frozen";
+	var o = writextag("pane", null, p);
+	if(x && y) o += '<selection pane="topRight"/><selection pane="bottomLeft"/>';
+	return o + writextag("selection", null, { pane:active, activeCell:tl, sqref:tl });
 }
 /* [MS-XLSB] 2.4.657 BrtFmt */
 function parse_BrtFmt(data, length) {
@@ -15848,7 +16035,7 @@ function default_margins(margins, mode) {
 	if(margins.footer == null) margins.footer = defs[5];
 }
 
-function get_cell_style(styles, cell, opts) {
+function get_cell_style(styles, cell, opts, numFmtOnly) {
 	var z = opts.revssf[cell.z != null ? cell.z : "General"];
 	var i = 0x3c, len = styles.length;
 	if(z == null && opts.ssf) {
@@ -15860,7 +16047,9 @@ function get_cell_style(styles, cell, opts) {
 			break;
 		}
 	}
-	for(i = 0; i != len; ++i) if(styles[i].numFmtId === z) return i;
+	// sheet-styled: numFmtOnly resolves the numFmtId without touching cellXfs; styled xfs (.ss) are never reused here
+	if(numFmtOnly) return z;
+	for(i = 0; i != len; ++i) if(styles[i].numFmtId === z && !styles[i].ss) return i;
 	styles[len] = {
 		numFmtId:z,
 		fontId:0,
@@ -16175,12 +16364,14 @@ function write_ws_xml_sheetviews(ws, opts, idx, wb) {
 	var sview = ({workbookViewId:"0"});
 	// $FlowIgnore
 	if((((wb||{}).Workbook||{}).Views||[])[0]) sview.rightToLeft = wb.Workbook.Views[0].RTL ? "1" : "0";
-	return writextag("sheetViews", writextag("sheetView", null, sview), {});
+	// sheet-styled: ws["!freeze"] -> <pane> + <selection> children (bits/47a_stywrite.js)
+	return writextag("sheetViews", writextag("sheetView", sheet_styled_pane(ws) || null, sview), {});
 }
 
 function write_ws_xml_cell(cell, ref, ws, opts, idx, wb, date1904) {
 	if(cell.c) ws['!comments'].push([ref, cell.c]);
-	if((cell.v === undefined || cell.t === "z" && !(opts||{}).sheetStubs) && typeof cell.f !== "string" && typeof cell.z == "undefined") return "";
+	// sheet-styled: empty cells that carry a style (cell.s) are still written
+	if((cell.v === undefined || cell.t === "z" && !(opts||{}).sheetStubs) && typeof cell.f !== "string" && typeof cell.z == "undefined" && !sheet_styled_has(cell)) return "";
 	var vv = "";
 	var oldt = cell.t, oldv = cell.v;
 	if(cell.t !== "z") switch(cell.t) {
@@ -16206,7 +16397,8 @@ function write_ws_xml_cell(cell, ref, ws, opts, idx, wb, date1904) {
 	}
 	var v = (cell.t == "z" || cell.v == null)? "" : writetag('v', escapexml(vv)), o = ({r:ref});
 	/* TODO: cell style */
-	var os = get_cell_style(opts.cellXfs, cell, opts);
+	// sheet-styled: cells with a style object resolve their xf in bits/47a_stywrite.js
+	var os = sheet_styled_has(cell) ? sheet_styled_xf(opts.cellXfs, cell, opts) : get_cell_style(opts.cellXfs, cell, opts);
 	if(os !== 0) o.s = os;
 	switch(cell.t) {
 		case 'n': break;

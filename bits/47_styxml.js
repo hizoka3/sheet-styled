@@ -369,7 +369,8 @@ function write_cellXfs(cellXfs)/*:string*/ {
 	var o/*:Array<string>*/ = [];
 	o[o.length] = (writextag('cellXfs',null));
 	cellXfs.forEach(function(c) {
-		o[o.length] = (writextag('xf', null, c));
+		// sheet-styled: styled xfs carry an <alignment> child (bits/47a_stywrite.js)
+		o[o.length] = c.ss ? sheet_styled_write_xf(c) : (writextag('xf', null, c));
 	});
 	o[o.length] = ("</cellXfs>");
 	if(o.length === 2) return "";
@@ -423,6 +424,8 @@ function write_sty_xml(wb/*:Workbook*/, opts)/*:string*/ {
 	o[o.length] = ('<fonts count="1"><font><sz val="12"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font></fonts>');
 	o[o.length] = ('<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>');
 	o[o.length] = ('<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>');
+	// sheet-styled: append deduplicated fonts/fills/borders collected from cell.s
+	sheet_styled_patch_sty(o, opts);
 	o[o.length] = ('<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>');
 	if((w = write_cellXfs(opts.cellXfs))) o[o.length] = (w);
 	o[o.length] = ('<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>');

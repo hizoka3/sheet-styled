@@ -35,6 +35,7 @@ bits/44_offcrypto.js
 bits/45_rtf.js
 bits/46_stycommon.js
 bits/47_styxml.js
+bits/47a_stywrite.js
 bits/48_stybin.js
 bits/49_theme.js
 bits/50_styxls.js

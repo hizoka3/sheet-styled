@@ -57,7 +57,7 @@ function default_margins(margins/*:Margins*/, mode/*:?string*/) {
 	if(margins.footer == null) margins.footer = defs[5];
 }
 
-function get_cell_style(styles/*:Array<any>*/, cell/*:Cell*/, opts) {
+function get_cell_style(styles/*:Array<any>*/, cell/*:Cell*/, opts, numFmtOnly/*:?boolean*/) {
 	var z = opts.revssf[cell.z != null ? cell.z : "General"];
 	var i = 0x3c, len = styles.length;
 	if(z == null && opts.ssf) {
@@ -69,7 +69,9 @@ function get_cell_style(styles/*:Array<any>*/, cell/*:Cell*/, opts) {
 			break;
 		}
 	}
-	for(i = 0; i != len; ++i) if(styles[i].numFmtId === z) return i;
+	// sheet-styled: numFmtOnly resolves the numFmtId without touching cellXfs; styled xfs (.ss) are never reused here
+	if(numFmtOnly) return z;
+	for(i = 0; i != len; ++i) if(styles[i].numFmtId === z && !styles[i].ss) return i;
 	styles[len] = {
 		numFmtId:z,
 		fontId:0,

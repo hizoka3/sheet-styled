@@ -39,3 +39,6 @@ tmp
 *.sheetjs
 *.exe
 *.img
+
+# sheet-styled: synthetic golden workbooks are versioned
+!golden/*.xlsx

@@ -1,1 +1,1 @@
-XLSX.version = '1.0.0';
+XLSX.version = '1.1.0';

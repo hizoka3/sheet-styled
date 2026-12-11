@@ -27,6 +27,7 @@ bits/40_harb.js
 bits/42_sstxml.js
 bits/46_stycommon.js
 bits/47_styxml.js
+bits/47a_stywrite.js
 bits/49_theme.js
 bits/51_xlsxmeta.js
 bits/53_externlink.js
