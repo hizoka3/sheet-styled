@@ -1,3 +1,9 @@
+> **sheet-styled** is a fork of [SheetJS Community Edition](https://git.sheetjs.com/sheetjs/sheetjs) 0.20.3
+> (Apache-2.0) that adds writing of cell styles (fills, fonts, borders, freeze panes).
+> This fork is **not affiliated with, endorsed by, or sponsored by SheetJS LLC**. "SheetJS" is a
+> trademark of SheetJS LLC. The original LICENSE is kept unchanged. The text below is the original
+> SheetJS README.
+
 # [SheetJS](https://sheetjs.com)
 
 The SheetJS Community Edition offers battle-tested open-source solutions for
