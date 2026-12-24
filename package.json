@@ -15,7 +15,14 @@
 		"dif",
 		"sylk",
 		"office",
-		"spreadsheet"
+		"spreadsheet",
+		"style",
+		"styles",
+		"cell-style",
+		"sheetjs",
+		"xlsx-js-style",
+		"xlsx-style",
+		"freeze-panes"
 	],
 	"bin": {
 		"sheet-styled": "bin/xlsx.njs"

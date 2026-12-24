@@ -1,11 +1,51 @@
-> **sheet-styled** is a fork of [SheetJS Community Edition](https://git.sheetjs.com/sheetjs/sheetjs) 0.20.3
-> (Apache-2.0) that adds writing of cell styles (fills, fonts, borders, freeze panes).
+# sheet-styled
+
+Read and write Excel files, **with cell styles**. A fork of
+[SheetJS Community Edition](https://git.sheetjs.com/sheetjs/sheetjs) 0.20.3 whose XLSX writer
+also saves fills, fonts, borders, alignment and frozen panes.
+
+```
+npm install sheet-styled
+```
+
+```js
+import * as XLSX from "sheet-styled";
+
+const ws = XLSX.utils.aoa_to_sheet([["Student", "Fee"], ["Student 01", 2000]]);
+ws["A1"].s = { font: { bold: true }, fill: { fgColor: { rgb: "FFEB9C" } } };
+ws["!freeze"] = { ySplit: 1 };
+```
+
+## Why this fork
+
+- **SheetJS CE** reads almost every spreadsheet format, but it does not write cell styles.
+- **`xlsx-js-style`** writes styles, but it is built on SheetJS 0.18.5, which has two known
+  vulnerabilities when reading files (CVE-2023-30533, fixed upstream in 0.19.3, and
+  CVE-2024-22363, fixed in 0.20.2).
+- **sheet-styled** is SheetJS CE 0.20.3 (both fixes included) plus style writing. Everything
+  else is untouched: same API, same formats, including reading legacy `.xls`.
+
+A workbook that uses no styles is written byte-for-byte as SheetJS CE 0.20.3 writes it, so
+switching from `xlsx` does not change your existing output.
+
+### Coming from `xlsx` or `xlsx-js-style`
+
+Change the import, nothing else:
+
+```diff
+- import * as XLSX from "xlsx";            // or "xlsx-js-style"
++ import * as XLSX from "sheet-styled";
+```
+
+`cell.s` uses the same shape as `xlsx-js-style`. Check [Limitations](#limitations) for what is
+not covered (theme colours and rich text, mainly).
+
 > This fork is **not affiliated with, endorsed by, or sponsored by SheetJS LLC**. "SheetJS" is a
-> trademark of SheetJS LLC. The original LICENSE is kept unchanged. The text below is the original
-> SheetJS README.
+> trademark of SheetJS LLC. The original LICENSE (Apache-2.0) is kept unchanged. The original
+> SheetJS README follows the sheet-styled sections.
 >
 > **Versions:** `1.0.0` = SheetJS CE 0.20.3 with no code changes (only the package name and metadata).
-> `1.1.0` adds cell styles and frozen panes to the XLSX writer (documented right below).
+> `1.1.0` adds cell styles and frozen panes to the XLSX writer.
 
 ## Cell styles (sheet-styled)
 
