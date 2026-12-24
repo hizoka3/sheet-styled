@@ -1,0 +1,28 @@
+name: CI
+
+on: [pull_request, push]
+
+jobs:
+  test:
+    name: 'node ${{ matrix.node-version }}'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20', '22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      # sheet-styled: the SheetJS sample workbooks (337 MB) are downloaded once and cached.
+      # The upstream workflows also fetched the Apache POI samples over svn, which the
+      # runner no longer ships; the suite skips the files it does not find.
+      - uses: actions/cache@v4
+        with:
+          path: test_files.zip
+          key: sheetjs-test-files-v1
+      - run: make init
+      # the whole suite: upstream tests plus the style tests (test_styles.js)
+      - run: npm run tests-only
