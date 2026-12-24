@@ -144,13 +144,15 @@ function payment_grid() {
 
 /* 4: no styles at all (must be byte-identical to what sheet-styled 1.0.0 / SheetJS CE 0.20.3 writes) */
 function no_styles() {
+	/* dates are serial numbers (5-mar-2026, 17-apr-2026): a Date cell is written in the
+	   local time zone, so the file would differ between machines */
 	var ws = XLSX.utils.aoa_to_sheet([
 		["Libro SIN estilos: debe verse como un Excel común", null, null, null],
 		["Nombre", "Monto", "Fecha", "Porcentaje"],
-		["Alumno 01 Demo", 15000, new Date(Date.UTC(2026, 2, 5)), 0.5],
-		["Alumno 02 Demo", 7500.5, new Date(Date.UTC(2026, 3, 17)), 0.125],
+		["Alumno 01 Demo", 15000, 46086, 0.5],
+		["Alumno 02 Demo", 7500.5, 46129, 0.125],
 		["Total", { t: "n", v: 22500.5, f: "SUM(B3:B4)" }, null, null]
-	], { cellDates: true });
+	]);
 	ws["B3"].z = "#,##0"; ws["B4"].z = "#,##0.00"; ws["B5"].z = "#,##0.00";
 	ws["C3"].z = ws["C4"].z = "dd/mm/yyyy";
 	ws["D3"].z = ws["D4"].z = "0.0%";
